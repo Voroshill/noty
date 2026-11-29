@@ -216,14 +216,30 @@ function wpick(mode,items,keyFn){
 
 /* ---------- sound ---------- */
 let ac;
-function actx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}
-function tone(f,t0,d,vol=.22){const a=actx();if(!a||!st.sound)return;
+function silentWav(){const n=800,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,s)=>[...s].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let s='';b.forEach(x=>s+=String.fromCharCode(x));return 'data:audio/wav;base64,'+btoa(s)}
+let keepAlive=null;
+function actx(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  return ac}
+function unlockAudio(){
+  if(!st.sound)return;const a=actx();if(!a)return;
+  try{const src=a.createBufferSource();src.buffer=a.createBuffer(1,1,22050);src.connect(a.destination);src.start(0)}catch(e){}
+  if(!keepAlive){keepAlive=new Audio(silentWav());keepAlive.loop=true;keepAlive.setAttribute('playsinline','')}
+  keepAlive.play().catch(()=>{});
+}
+['touchend','pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ac&&ac.state!=='running')ac.resume().catch(()=>{})});
+function tone(f,t0,d,vol=.38){const a=actx();if(!a||!st.sound)return;
   const g=a.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+d);g.connect(a.destination);
   [['triangle',1,1],['sine',2,.22],['sine',3,.08]].forEach(([type,m,gv])=>{const o=a.createOscillator();o.type=type;o.frequency.value=f*m;const gg=a.createGain();gg.gain.value=gv;o.connect(gg);gg.connect(g);o.start(t0);o.stop(t0+d+.05)});}
 const now=()=>{const a=actx();return a?a.currentTime+.03:0};
 const playNote=f=>()=>tone(f,now(),1.1);
-function playSeq(seq){const t0=now();let t=t0;const beat=.5;seq.forEach(([v,isNote])=>{if(isNote)tone(392,t,Math.max(.14,v*beat*.92),.2);t+=v*beat})}
-const buzz=()=>tone(98,now(),.3,.12);
+function playSeq(seq){const t0=now();let t=t0;const beat=.5;seq.forEach(([v,isNote])=>{if(isNote)tone(392,t,Math.max(.14,v*beat*.92),.34);t+=v*beat})}
+const buzz=()=>tone(98,now(),.3,.2);
 
 /* ---------- generators ---------- */
 const NOTES_T=[...[0,1,2,3,4,5,6].map(l=>[l,4]),[0,5]];

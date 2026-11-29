@@ -1,4 +1,4 @@
-const CACHE='noty-v1';
+const CACHE='noty-v2';
 const FILES=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','fonts/fonts.css',
 'fonts/Caveat-700-cyrillic.woff2','fonts/Caveat-700-latin.woff2','fonts/NotoMusic-400-music.woff2','fonts/NotoMusic-400-latin.woff2',
 'fonts/Rubik-400-cyrillic.woff2','fonts/Rubik-400-latin.woff2','fonts/Rubik-500-cyrillic.woff2','fonts/Rubik-500-latin.woff2','fonts/Rubik-700-cyrillic.woff2','fonts/Rubik-700-latin.woff2'];
