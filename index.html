@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef1f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1326" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ноты">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Нотный тренажёр</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--paper)}
+body{margin:0}
+[hidden]{display:none!important}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+/* Layout: one column like a music notebook page — mode chips, staff card, answer pad, cheat sheet below */
+:root{
+  --paper:#eef1f8; --sheet:#ffffff; --ink:#1b2557; --pen:#2846c8; --line:#8f99b8; --muted:#5b6587;
+  --ok:#1d8048; --ok-bg:#e0f3e8; --bad:#c03a30; --bad-bg:#fbe6e3; --chip:#e3e8f5; --chip-on:#1b2557; --chip-on-fg:#ffffff;
+  --f-ui:"Rubik",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-hand:"Caveat","Marker Felt","Comic Sans MS",cursive;
+  --f-music:"Noto Music","Apple Symbols","Segoe UI Symbol",serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0f1326; --sheet:#171c35; --ink:#e4e8f8; --pen:#8fa6ff; --line:#5a648d; --muted:#9ba4c8;
+  --ok:#5ad394; --ok-bg:#143526; --bad:#ff8277; --bad-bg:#3b1b1a; --chip:#222947; --chip-on:#e4e8f8; --chip-on-fg:#0f1326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f1326; --sheet:#171c35; --ink:#e4e8f8; --pen:#8fa6ff; --line:#5a648d; --muted:#9ba4c8;
+  --ok:#5ad394; --ok-bg:#143526; --bad:#ff8277; --bad-bg:#3b1b1a; --chip:#222947; --chip-on:#e4e8f8; --chip-on-fg:#0f1326; color-scheme:dark}
+
+body{background:var(--paper);color:var(--ink);font-family:var(--f-ui);font-size:16px;line-height:1.45}
+.wrap{max-width:760px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h1 .hand{font-family:var(--f-hand);color:var(--pen);font-size:34px;font-weight:700;margin-left:6px}
+.sub{margin:2px 0 0;color:var(--muted);font-size:14px}
+.tools{display:flex;gap:8px}
+.ghost{font:inherit;font-size:14px;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.ghost:hover{color:var(--ink);border-color:var(--ink)}
+
+.modes{display:flex;flex-wrap:wrap;gap:8px}
+.mode{font:inherit;font-size:14px;border:0;border-radius:999px;padding:8px 14px;background:var(--chip);color:var(--ink);cursor:pointer;display:flex;gap:8px;align-items:center}
+.mode small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mode[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-fg)}
+.mode[aria-pressed="true"] small{color:inherit;opacity:.7}
+
+.card{background:var(--sheet);border-radius:14px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 rgba(20,30,80,.06),0 8px 24px -12px rgba(20,30,80,.18)}
+.qhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.score{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.score b{color:var(--ink);font-weight:500}
+.prompt{margin:0;font-size:21px;font-weight:500;text-wrap:balance}
+.stage{display:flex;justify-content:center;min-height:150px}
+.stage svg{width:100%;max-width:560px;height:auto;color:var(--ink);overflow:visible}
+
+svg .sl{stroke:var(--line);stroke-width:1.3}
+svg .ll{stroke:currentColor;stroke-width:1.5}
+svg .bar{stroke:currentColor;stroke-width:1.6}
+svg .clef{font-family:var(--f-music);fill:currentColor}
+svg .ts{font-family:var(--f-ui);font-weight:700;fill:currentColor;text-anchor:middle}
+svg .lab{font-family:var(--f-hand);font-weight:700;font-size:17px;fill:var(--pen);text-anchor:middle}
+svg .hl{color:var(--pen)}
+svg .q{fill:none;stroke:var(--pen);stroke-width:1.6;stroke-dasharray:4 3}
+svg .qm{font-family:var(--f-hand);font-weight:700;font-size:26px;fill:var(--pen);text-anchor:middle}
+
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
+.opts.wide{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.opt{font:inherit;font-size:18px;min-height:50px;border-radius:10px;border:1.5px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.opt .k{position:absolute;top:4px;left:7px;font-size:11px;color:var(--muted)}
+.opt:hover:not(:disabled){border-color:var(--pen)}
+.opt:focus-visible,.mode:focus-visible,.ghost:focus-visible,.next:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+.opt:disabled{cursor:default}
+.opt.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.opt.bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.opt svg.mini{width:44px;height:56px;color:var(--ink)}
+.opt.ok svg.mini{color:var(--ok)} .opt.bad svg.mini{color:var(--bad)}
+
+.fb{border-radius:10px;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;gap:2px}
+.fb.ok{background:var(--ok-bg)} .fb.bad{background:var(--bad-bg)}
+.fb strong{font-weight:500}
+.fb.ok strong{color:var(--ok)} .fb.bad strong{color:var(--bad)}
+.actions{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.next{font:inherit;font-size:16px;font-weight:500;border:0;border-radius:10px;padding:10px 18px;background:var(--chip-on);color:var(--chip-on-fg);cursor:pointer}
+.hint{font-size:12px;color:var(--muted)}
+
+details.sheet{background:var(--sheet);border-radius:14px;padding:4px 18px}
+details.sheet summary{cursor:pointer;padding:12px 0;font-weight:500;font-size:17px}
+.sheet section{padding:6px 0 14px;border-top:1px solid var(--chip)}
+.sheet h3{margin:10px 0 4px;font-size:15px;font-weight:500}
+.sheet p{margin:4px 0;color:var(--muted);font-size:14px;max-width:62ch}
+.sheet svg{width:100%;max-width:640px;height:auto;color:var(--ink);overflow:visible}
+@media (max-width:480px){.prompt{font-size:19px} h1{font-size:24px} .opt{font-size:17px}}
+@media (prefers-reduced-motion:no-preference){.opt{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Нотный тренажёр<span class="hand">по конспекту</span></h1>
+      <p class="sub">Ключи, октавы, диезы и бемоли, длительности, паузы, точка, такт 4/4</p>
+    </div>
+    <div class="tools">
+      <button class="ghost" id="snd" type="button">Звук: вкл</button>
+      <button class="ghost" id="reset" type="button">Сбросить счёт</button>
+    </div>
+  </header>
+
+  <nav class="modes" id="modes" aria-label="Что тренируем"></nav>
+
+  <main class="card" aria-live="polite">
+    <div class="qhead"><span class="tag" id="tag"></span><span class="score" id="score"></span></div>
+    <h2 class="prompt" id="prompt"></h2>
+    <div class="stage" id="stage"></div>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb" hidden></div>
+    <div class="actions">
+      <button class="ghost" id="listen" type="button">Послушать</button>
+      <span class="hint">Клавиши 1–7 отвечают, Enter — дальше</span>
+      <button class="next" id="next" type="button">Дальше</button>
+    </div>
+  </main>
+
+  <details class="sheet" id="sheet">
+    <summary>Шпаргалка</summary>
+    <div id="sheetBody"></div>
+  </details>
+</div>
+
+<script>
+const NAMES=['до','ре','ми','фа','соль','ля','си'];
+const SEMI=[0,2,4,5,7,9,11];
+const S=12, BOT=88, Y=k=>BOT-k*6;
+const REF={treble:30,bass:18};
+const stepOf=(clef,l,o)=>o*7+l-REF[clef];
+const freq=(l,o,acc=0)=>440*Math.pow(2,(12*(o+1)+SEMI[l]+acc-69)/12);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const frac=v=>({0.25:'¼',0.5:'½',0.75:'¾',1.5:'1½'})[v]??String(v);
+const qtext=v=>v===1?'1 четверть':(Number.isInteger(v)&&v>=5)?`${v} четвертей`:`${frac(v)} четверти`;
+
+/* ---------- drawing ---------- */
+function lines(x0,x1){let s='';for(let i=0;i<5;i++){const y=BOT-i*S;s+=`<line class="sl" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/>`}return s}
+function clefG(c,x){
+  return c==='treble'
+    ?`<text class="clef" x="${x}" y="${Y(2)+6}" font-size="50">𝄞</text>`
+    :`<text class="clef" x="${x}" y="${Y(0)+2}" font-size="56">𝄢</text>`;
+}
+function ledgers(cx,k){let s='';const L=j=>`<line class="ll" x1="${cx-12}" x2="${cx+12}" y1="${Y(j)}" y2="${Y(j)}"/>`;
+  for(let j=-2;j>=k;j-=2)s+=L(j);for(let j=10;j<=k;j+=2)s+=L(j);return s}
+function accG(cx,y,acc){
+  if(acc==='#')return `<g stroke="currentColor" stroke-linecap="butt"><line x1="${cx-21}" y1="${y-11}" x2="${cx-21}" y2="${y+13}" stroke-width="1.5"/><line x1="${cx-15}" y1="${y-13}" x2="${cx-15}" y2="${y+11}" stroke-width="1.5"/><line x1="${cx-25}" y1="${y-2}" x2="${cx-11}" y2="${y-6}" stroke-width="3"/><line x1="${cx-25}" y1="${y+6}" x2="${cx-11}" y2="${y+2}" stroke-width="3"/></g>`;
+  if(acc==='b')return `<g fill="none" stroke="currentColor"><line x1="${cx-20}" y1="${y-21}" x2="${cx-20}" y2="${y+5}" stroke-width="1.6"/><path d="M${cx-20},${y+5} C${cx-9},${y-1} ${cx-10},${y-9} ${cx-20},${y-3}" stroke-width="2.4"/></g>`;
+  return '';
+}
+function note(cx,k,dur,o={}){
+  const y=Y(k);let s=ledgers(cx,k);
+  if(dur==='w')s+=`<ellipse cx="${cx}" cy="${y}" rx="8.4" ry="5.6" fill="none" stroke="currentColor" stroke-width="2.8"/>`;
+  else{const hollow=dur==='h';
+    s+=`<ellipse cx="${cx}" cy="${y}" rx="7.4" ry="5.2" transform="rotate(-22 ${cx} ${y})" ${hollow?'fill="none" stroke="currentColor" stroke-width="2.3"':'fill="currentColor"'}/>`;
+    const dir=o.stem||(k<4?'up':'down');
+    if(dir!=='none'){
+      const up=dir==='up',sx=up?cx+6.6:cx-6.6,ey=up?y-36:y+36,sg=up?1:-1;
+      s+=`<line x1="${sx}" y1="${y}" x2="${sx}" y2="${ey}" stroke="currentColor" stroke-width="1.6"/>`;
+      const fl=yy=>`<path d="M${sx},${yy} c1,${9*sg} 12,${11*sg} 7,${23*sg}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`;
+      if(dur==='e'||dur==='s')s+=fl(ey);
+      if(dur==='s')s+=fl(ey+8*sg);
+    }}
+  if(o.acc)s+=accG(cx,y,o.acc);
+  if(o.dot)s+=`<circle cx="${cx+14}" cy="${k%2===0?y-6:y}" r="2.6" fill="currentColor"/>`;
+  return s;
+}
+function rest(cx,dur){
+  switch(dur){
+    case 'w':return `<rect x="${cx-7}" y="${Y(6)}" width="14" height="6" fill="currentColor"/>`;
+    case 'h':return `<rect x="${cx-7}" y="${Y(4)-6}" width="14" height="6" fill="currentColor"/>`;
+    case 'q':return `<path d="M${cx-3},45 l7,9 l-6,8 l7,9 c-6,-3 -10,1 -4,9" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    case 'e':return `<circle cx="${cx-3}" cy="60" r="3" fill="currentColor"/><path d="M${cx-3},61 Q${cx+2},64 ${cx+6},57 L${cx},82" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`;
+    case 's':return `<circle cx="${cx-1}" cy="58" r="2.8" fill="currentColor"/><circle cx="${cx-5}" cy="69" r="2.8" fill="currentColor"/><path d="M${cx-1},59 Q${cx+4},62 ${cx+8},55 L${cx-1},88 M${cx-5},70 Q${cx},73 ${cx+4.5},65" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`;
+  }return '';
+}
+const svgWrap=(w,inner,h=130,y0=0)=>`<svg viewBox="0 ${y0} ${w} ${h}" role="img">${inner}</svg>`;
+const staff=(clef,inner,w=260)=>svgWrap(w,lines(6,w-6)+(clef?clefG(clef,10):'')+inner);
+const mini=inner=>`<svg class="mini" viewBox="-20 30 40 66" aria-hidden="true">${lines(-20,20)}${inner}</svg>`;
+const lab=(x,t,y=124)=>`<text class="lab" x="${x}" y="${y}">${t}</text>`;
+
+function posText(k){
+  if(k===-2)return 'на 1-й добавочной линейке снизу';
+  if(k===-1)return 'под 1-й линейкой';
+  if(k===10)return 'на 1-й добавочной линейке сверху';
+  if(k===9)return 'над 5-й линейкой';
+  if(k%2===0)return `на ${k/2+1}-й линейке`;
+  const a=(k-1)/2+1;return `между ${a}-й и ${a+1}-й линейками`;
+}
+
+/* ---------- state ---------- */
+let st={stats:{},miss:{},sound:true,mode:'treble'};
+try{const s=JSON.parse(localStorage.getItem('notes-trainer-v1')||'null');if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('notes-trainer-v1',JSON.stringify(st))}catch(e){}};
+const lastKey={};
+function wpick(mode,items,keyFn){
+  const ws=items.map(it=>{const k=keyFn(it);let w=1+3*(st.miss[mode+':'+k]||0);if(k===lastKey[mode])w*=.1;return w});
+  let r=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<items.length;i++){r-=ws[i];if(r<=0)return items[i]}return items[items.length-1];
+}
+
+/* ---------- sound ---------- */
+let ac;
+function actx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}
+function tone(f,t0,d,vol=.22){const a=actx();if(!a||!st.sound)return;
+  const g=a.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+d);g.connect(a.destination);
+  [['triangle',1,1],['sine',2,.22],['sine',3,.08]].forEach(([type,m,gv])=>{const o=a.createOscillator();o.type=type;o.frequency.value=f*m;const gg=a.createGain();gg.gain.value=gv;o.connect(gg);gg.connect(g);o.start(t0);o.stop(t0+d+.05)});}
+const now=()=>{const a=actx();return a?a.currentTime+.03:0};
+const playNote=f=>()=>tone(f,now(),1.1);
+function playSeq(seq){const t0=now();let t=t0;const beat=.5;seq.forEach(([v,isNote])=>{if(isNote)tone(392,t,Math.max(.14,v*beat*.92),.2);t+=v*beat})}
+const buzz=()=>tone(98,now(),.3,.12);
+
+/* ---------- generators ---------- */
+const NOTES_T=[...[0,1,2,3,4,5,6].map(l=>[l,4]),[0,5]];
+const NOTES_B=[...[0,1,2,3,4,5,6].map(l=>[l,3]),[0,4]];
+const octName=(o)=>({3:'малой октавы',4:'1-й октавы',5:'2-й октавы'})[o];
+
+function genNote(clef){
+  const pool=clef==='treble'?NOTES_T:NOTES_B, mode=clef;
+  const [l,o]=wpick(mode,pool,([l,o])=>`${l}${o}`);
+  const k=stepOf(clef,l,o);
+  return{key:`${l}${o}`,prompt:'Какая это нота?',
+    svg:staff(clef,note(150,k,'w')),
+    reveal:staff(clef,`<g class="hl">${note(150,k,'w')}</g>`+lab(150,NAMES[l])),
+    options:NAMES.map((n,i)=>({label:n,ok:i===l})),
+    answer:NAMES[l],
+    explain:`${cap(NAMES[l])} ${octName(o)} в ${clef==='treble'?'скрипичном':'басовом'} ключе пишется ${posText(k)}.`,
+    play:playNote(freq(l,o))};
+}
+const SHARP=[0,1,3,4,5], FLAT=[1,2,4,5,6];
+function genAcc(){
+  const items=[];['treble','bass'].forEach(c=>{SHARP.forEach(l=>items.push([c,l,'#']));FLAT.forEach(l=>items.push([c,l,'b']))});
+  const [clef,l,acc]=wpick('acc',items,x=>x.join(''));const o=clef==='treble'?4:3;const k=stepOf(clef,l,o);
+  const nm=(L,a)=>NAMES[L]+(a==='#'?'-диез':a==='b'?'-бемоль':'');
+  const right=nm(l,acc);
+  const pool=new Set([nm(l,acc==='#'?'b':'#'),NAMES[l],nm((l+1)%7,acc),nm((l+6)%7,acc)]);
+  const opts=shuffle([right,...shuffle([...pool]).slice(0,3)]);
+  return{key:clef+l+acc,prompt:'Как называется эта нота?',
+    svg:staff(clef,note(160,k,'w',{acc})),
+    reveal:staff(clef,`<g class="hl">${note(160,k,'w',{acc})}</g>`+lab(160,right)),
+    options:opts.map(t=>({label:t,ok:t===right})),wide:true,answer:right,
+    explain:acc==='#'?`Диез ♯ повышает звук на ½ тона: ${NAMES[l]} → ${right}. Знак стоит перед нотой на той же линейке.`:`Бемоль ♭ понижает звук на ½ тона: ${NAMES[l]} → ${right}. Знак стоит перед нотой на той же линейке.`,
+    play:playNote(freq(l,o,acc==='#'?1:-1))};
+}
+const DURS=[['w','целая',4],['h','половинная',2],['q','четвертная',1],['e','восьмая',.5],['s','шестнадцатая',.25]];
+const DUR_EXPL={w:'Целая — пустая нота без штиля, 4 четверти (счёт 1-2-3-4).',h:'Половинная — пустая нота со штилем, 2 четверти. Целая = 2 половинные.',q:'Четвертная — закрашенная со штилем, 1 четверть. Половинная = 2 четвертные.',e:'Восьмая — закрашенная с одним флажком, ½ четверти. Четвертная = 2 восьмые.',s:'Шестнадцатая — два флажка, ¼ четверти. Восьмая = 2 шестнадцатые.'};
+function genDur(){
+  const [d,name,v]=wpick('dur',DURS,x=>x[0]);const k=rnd([0,1,2,3,5,6,7,8]);
+  const byName=Math.random()<.55;
+  return{key:d,prompt:byName?'Как называется эта длительность?':'Сколько она длится?',
+    svg:staff('treble',note(150,k,d)),reveal:staff('treble',`<g class="hl">${note(150,k,d)}</g>`+lab(150,name)),
+    options:DURS.map(([dd,nn,vv])=>({label:byName?nn:qtext(vv),ok:dd===d})),wide:!byName,answer:byName?name:qtext(v),
+    explain:DUR_EXPL[d]+' Целая = 2 половинные = 4 четверти = 8 восьмых = 16 шестнадцатых.'};
+}
+const RESTS={w:['целая пауза',4,'висит под 4-й линейкой'],h:['половинная пауза',2,'лежит на 3-й линейке'],q:['четвертная пауза',1,'зигзаг через середину нотоносца'],e:['восьмая пауза',.5,'один хвостик с точкой'],s:['шестнадцатая пауза',.25,'два хвостика с точками']};
+function genRest(){
+  const d=wpick('rest',Object.keys(RESTS),x=>x);const [name,v,where]=RESTS[d];
+  const t=Math.random();
+  if(t<.34){const nk=d==='w'?2:rnd([1,2,3]);const nd=d;
+    return{key:d,prompt:'Какая пауза равна этой ноте?',svg:staff('treble',note(150,nk,nd)),
+      options:Object.keys(RESTS).map(r=>({html:mini(rest(0,r)),aria:RESTS[r][0],ok:r===d})),answer:name,
+      explain:`Пауза длится столько же, сколько нота того же названия: ${name} = ${qtext(v)}. Она ${where}.`};}
+  const byName=t<.7;
+  return{key:d,prompt:byName?'Как называется эта пауза?':'Сколько длится эта пауза?',
+    svg:staff('treble',rest(150,d)),reveal:staff('treble',`<g class="hl">${rest(150,d)}</g>`+lab(150,name)),
+    options:Object.entries(RESTS).map(([r,[n,vv]])=>({label:byName?n:qtext(vv),ok:r===d})),wide:true,answer:byName?name:qtext(v),
+    explain:`${cap(name)} ${where}, длится ${qtext(v)}. Целая висит, половинная лежит.`};
+}
+const DOTS=[['h','половинная с точкой',3,2],['q','четвертная с точкой',1.5,1],['w','целая с точкой',6,4],['e','восьмая с точкой',.75,.5]];
+function genDot(){
+  const [d,name,v,base]=wpick('dot',DOTS,x=>x[0]);const k=rnd([1,2,3,5,6]);
+  const opts=new Set([v,base]);const extra=shuffle([3,1.5,6,.75,2,1,4,.5].filter(x=>!opts.has(x)));while(opts.size<4)opts.add(extra.pop());
+  return{key:d,prompt:'Сколько длится нота с точкой?',
+    svg:staff('treble',note(150,k,d,{dot:true})),reveal:staff('treble',`<g class="hl">${note(150,k,d,{dot:true})}</g>`+lab(150,name)),
+    options:shuffle([...opts]).map(x=>({label:qtext(x),ok:x===v})),wide:true,answer:qtext(v),
+    explain:`Точка добавляет половину длительности: ${frac(base)} + ${frac(base/2)} = ${frac(v)}.`};
+}
+function genStem(){
+  const items=[];['treble','bass'].forEach(c=>{for(let k=-2;k<=10;k++)items.push([c,k])});
+  const [clef,k]=wpick('stem',items,x=>x.join(''));const up=k<4;
+  return{key:clef+k,prompt:'Куда пойдёт штиль у этой ноты?',
+    svg:staff(clef,note(150,k,'q',{stem:'none'})),reveal:staff(clef,`<g class="hl">${note(150,k,'q')}</g>`),
+    options:[{label:'вверх, справа от головки',ok:up},{label:'вниз, слева от головки',ok:!up}],wide:true,answer:up?'вверх, справа':'вниз, слева',
+    explain:`Нота стоит ${posText(k)}. Ниже 3-й линейки штиль идёт вверх справа, на 3-й линейке и выше — вниз слева.`};
+}
+const BV={w:4,hd:3,h:2,qd:1.5,q:1,e:.5};
+const BN={w:'целая',hd:'половинная с точкой',h:'половинная',qd:'четвертная с точкой',q:'четвертная',e:'восьмая'};
+function genBar(){
+  let arr;
+  do{arr=[];let rem=4;
+    while(rem>0){const W={q:4,h:2,e:3,hd:1,qd:1,w:.25};
+      const c=Object.keys(W).filter(d=>BV[d]<=rem);let r=Math.random()*c.reduce((a,d)=>a+W[d],0);let d=c[c.length-1];for(const x of c){r-=W[x];if(r<=0){d=x;break}}
+      const isRest=['w','h','q','e'].includes(d)&&Math.random()<.2;
+      arr.push({d,r:isRest});rem-=BV[d];
+      if(d==='e'&&rem>=.5&&!isRest&&Math.random()<.75){arr.push({d:'e',r:false});rem-=.5}
+    }}while(arr.length<2);
+  const hi=Math.floor(Math.random()*arr.length);const ans=arr[hi].d;
+  let x=96;const pos=arr.map(e=>{const p=x;x+=26+BV[e.d]*14;return p});const w=x+10;
+  const drawEl=(e,cx)=>e.r?rest(cx,e.d):note(cx,2,e.d.replace('d',''),{stem:'up',dot:e.d.endsWith('d')});
+  const base=lines(6,w-6)+clefG('treble',10)+`<text class="ts" x="64" y="62" font-size="28">4</text><text class="ts" x="64" y="86" font-size="28">4</text><line class="bar" x1="${w-8}" x2="${w-8}" y1="40" y2="88"/>`;
+  const body=reveal=>arr.map((e,i)=>i!==hi?drawEl(e,pos[i]):reveal?`<g class="hl">${drawEl(e,pos[i])}</g>`:`<rect class="q" x="${pos[i]-13}" y="30" width="26" height="66" rx="5"/><text class="qm" x="${pos[i]}" y="72">?</text>`).join('');
+  const opts=new Set([ans]);const extra=shuffle(Object.keys(BV).filter(d=>d!==ans));while(opts.size<4)opts.add(extra.pop());
+  const sum=arr.map((e,i)=>i===hi?'?':frac(BV[e.d])).join(' + ');
+  const kind=arr[hi].r?`${BN[ans]} пауза`:BN[ans];
+  return{key:ans,prompt:'В такте 4/4 должно быть 4 четверти. Какая длительность спрятана?',
+    svg:svgWrap(w,base+body(false)),reveal:svgWrap(w,base+body(true)),
+    options:shuffle([...opts]).map(d=>({label:`${BN[d]} (${frac(BV[d])})`,ok:d===ans})),wide:true,answer:`${kind} (${frac(BV[ans])})`,
+    explain:`Считаем: ${sum} = 4, значит ? = ${frac(BV[ans])} — ${kind}.`,
+    play:()=>playSeq(arr.map(e=>[BV[e.d],!e.r]))};
+}
+const RULES=[
+  ['Что делает диез ♯?','повышает звук на ½ тона',['понижает звук на ½ тона','повышает звук на 1 тон','удлиняет ноту']],
+  ['Что делает бемоль ♭?','понижает звук на ½ тона',['повышает звук на ½ тона','понижает звук на 1 тон','отменяет знак']],
+  ['Точка справа от ноты увеличивает её на…','половину её длительности',['одну четверть','ещё одну такую же','одну восьмую']],
+  ['Сколько четвертей в целой ноте?','4',['2','8','3']],
+  ['Сколько восьмых в одной четвертной?','2',['4','1','8']],
+  ['Сколько шестнадцатых в половинной?','8',['4','16','2']],
+  ['Сколько восьмых в целой?','8',['4','16','6']],
+  ['Где пишется целая пауза?','висит под 4-й линейкой',['лежит на 3-й линейке','висит под 5-й линейкой','лежит на 1-й линейке']],
+  ['Где пишется половинная пауза?','лежит на 3-й линейке',['висит под 4-й линейкой','лежит на 1-й линейке','висит под 3-й линейкой']],
+  ['Сколько четвертей в такте 4/4?','4',['2','3','8']],
+  ['Какая нота на 2-й линейке в скрипичном ключе?','соль',['фа','ля','ми']],
+  ['Какая нота на 3-й линейке в скрипичном ключе?','си',['ля','до','соль']],
+  ['Где до 1-й октавы в скрипичном ключе?','на 1-й добавочной снизу',['на 1-й линейке','под 1-й линейкой','в 3-м промежутке']],
+  ['Где до 1-й октавы в басовом ключе?','на 1-й добавочной сверху',['на 5-й линейке','над 5-й линейкой','на 1-й добавочной снизу']],
+  ['Какой ключ отмечает ноту фа на 4-й линейке?','басовый',['скрипичный','альтовый','никакой']],
+  ['Какой ключ отмечает ноту соль на 2-й линейке?','скрипичный',['басовый','альтовый','никакой']],
+  ['Какая нота на 4-й линейке в басовом ключе?','фа',['соль','ми','ля']],
+  ['Куда идёт штиль у нот ниже 3-й линейки?','вверх, справа',['вниз, слева','вверх, слева','вниз, справа']],
+  ['Чем половинная нота отличается от целой?','у неё есть штиль',['она закрашена','у неё флажок','у неё точка']],
+  ['Сколько флажков у шестнадцатой?','два',['один','три','ни одного']],
+];
+function genRules(){
+  const i=wpick('rules',RULES.map((_,i)=>i),x=>String(x));const [q,a,w]=RULES[i];
+  return{key:String(i),prompt:q,svg:'',options:shuffle([a,...w]).map(t=>({label:t,ok:t===a})),wide:true,answer:a,explain:''};
+}
+
+const MODES=[
+  {id:'treble',title:'Скрипичный ключ',gen:()=>genNote('treble')},
+  {id:'bass',title:'Басовый ключ',gen:()=>genNote('bass')},
+  {id:'acc',title:'Диезы и бемоли',gen:genAcc},
+  {id:'dur',title:'Длительности',gen:genDur},
+  {id:'rest',title:'Паузы',gen:genRest},
+  {id:'dot',title:'Нота с точкой',gen:genDot},
+  {id:'stem',title:'Штили',gen:genStem},
+  {id:'bar',title:'Такт 4/4',gen:genBar},
+  {id:'rules',title:'Правила',gen:genRules},
+  {id:'mix',title:'Всё вперемешку'},
+];
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+let q=null,answered=false,timer=null;
+function statOf(id){return st.stats[id]||(st.stats[id]={ok:0,n:0,streak:0,best:0})}
+function renderModes(){
+  $('modes').innerHTML=MODES.map(m=>{const s=st.stats[m.id];const p=s&&s.n?`<small>${Math.round(100*s.ok/s.n)}%</small>`:'';
+    return `<button class="mode" type="button" data-id="${m.id}" aria-pressed="${st.mode===m.id}">${m.title}${p}</button>`}).join('');
+}
+function renderScore(){const s=statOf(q.mode),all=statOf('mix');
+  const src=st.mode==='mix'?all:s;
+  $('score').innerHTML=`верно <b>${src.ok}</b> из <b>${src.n}</b> · серия <b>${src.streak}</b> · рекорд <b>${src.best}</b>`;}
+function next(){
+  clearTimeout(timer);answered=false;
+  const m=st.mode==='mix'?rnd(MODES.filter(x=>x.gen)):MODES.find(x=>x.id===st.mode);
+  q=m.gen();q.mode=m.id;lastKey[m.id]=q.key;
+  $('tag').textContent=st.mode==='mix'?`вперемешку · ${m.title}`:m.title;
+  $('prompt').textContent=q.prompt;
+  $('stage').innerHTML=q.svg;$('stage').hidden=!q.svg;
+  const o=$('opts');o.className='opts'+(q.wide?' wide':'');
+  o.innerHTML=q.options.map((op,i)=>`<button class="opt" type="button" data-i="${i}" ${op.aria?`aria-label="${op.aria}"`:''}><span class="k">${i+1}</span>${op.html||op.label}</button>`).join('');
+  $('fb').hidden=true;$('listen').hidden=!q.play;renderScore();
+}
+function answer(i){
+  if(answered||!q)return;answered=true;
+  const ok=q.options[i].ok;
+  document.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=true;if(q.options[j].ok)b.classList.add('ok');else if(j===i)b.classList.add('bad')});
+  const mk=q.mode+':'+q.key;
+  st.miss[mk]=ok?Math.max(0,(st.miss[mk]||0)-1):(st.miss[mk]||0)+1;
+  [statOf(q.mode),...(st.mode==='mix'?[statOf('mix')]:[])].forEach(s=>{s.n++;if(ok){s.ok++;s.streak++;s.best=Math.max(s.best,s.streak)}else s.streak=0});
+  save();renderScore();renderModes();
+  if(q.reveal)$('stage').innerHTML=q.reveal;
+  const fb=$('fb');fb.className='fb '+(ok?'ok':'bad');
+  fb.innerHTML=`<strong>${ok?'Верно':'Неверно. Правильно: '+q.answer}</strong>${q.explain?`<span>${q.explain}</span>`:''}`;fb.hidden=false;
+  if(ok){q.play&&q.play();timer=setTimeout(next,q.explain?1900:1100)}else buzz();
+}
+$('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)answer(+b.dataset.i)});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('.mode');if(!b)return;st.mode=b.dataset.id;save();renderModes();next()});
+$('next').addEventListener('click',next);
+$('listen').addEventListener('click',()=>q&&q.play&&q.play());
+$('snd').addEventListener('click',()=>{st.sound=!st.sound;save();$('snd').textContent='Звук: '+(st.sound?'вкл':'выкл')});
+let resetArm=false;
+$('reset').addEventListener('click',()=>{if(!resetArm){resetArm=true;$('reset').textContent='Точно сбросить?';setTimeout(()=>{resetArm=false;$('reset').textContent='Сбросить счёт'},3000);return}
+  st.stats={};st.miss={};save();resetArm=false;$('reset').textContent='Сбросить счёт';renderModes();renderScore()});
+document.addEventListener('keydown',e=>{if(e.target.closest('summary'))return;
+  if(/^[1-9]$/.test(e.key)){const i=+e.key-1;if(q&&i<q.options.length)answer(i)}
+  else if(e.key==='Enter'&&answered&&!e.target.closest('button')){e.preventDefault();next()}});
+$('snd').textContent='Звук: '+(st.sound?'вкл':'выкл');
+
+/* ---------- cheat sheet ---------- */
+(function(){
+  const row=(clef,pool)=>{let s='';pool.forEach(([l,o],i)=>{const x=80+i*42;s+=note(x,stepOf(clef,l,o),'w')+lab(x,NAMES[l])});return staff(clef,s,420)};
+  const durs=staff('treble',DURS.map(([d,n,v],i)=>{const x=66+i*96;return note(x,i===0?2:2,d)+lab(x,n,118)+lab(x,qtext(v),134)}).join(''),520).replace('viewBox="0 0 520 130"','viewBox="0 0 520 142"');
+  const rests=staff('treble',Object.entries(RESTS).map(([d,[n,v]],i)=>{const x=66+i*96;return rest(x,d)+lab(x,n.replace(' пауза',''),118)+lab(x,qtext(v),134)}).join(''),520).replace('viewBox="0 0 520 130"','viewBox="0 0 520 142"');
+  const acc=staff('treble',note(80,stepOf('treble',3,4),'w',{acc:'#'})+lab(80,'фа-диез')+note(170,stepOf('treble',6,4),'w',{acc:'b'})+lab(170,'си-бемоль')+note(260,stepOf('treble',4,4),'h',{dot:true})+lab(260,'3 четверти'),320);
+  const stems=staff('treble',[-2,0,2,3,4,5,6,8].map((k,i)=>note(70+i*40,k,'q')).join(''),400);
+  $('sheetBody').innerHTML=`
+  <section><h3>Скрипичный ключ — 1-я октава</h3><p>Ключ соль: завиток обводит 2-ю линейку, там соль. До 1-й октавы — на 1-й добавочной снизу.</p>${row('treble',NOTES_T)}</section>
+  <section><h3>Басовый ключ — малая октава</h3><p>Ключ фа: две точки обнимают 4-ю линейку, там фа. До 1-й октавы — на 1-й добавочной сверху.</p>${row('bass',NOTES_B)}</section>
+  <section><h3>Знаки и точка</h3><p>♯ диез повышает звук на ½ тона, ♭ бемоль понижает на ½ тона. Точка добавляет половину длительности: половинная с точкой = 2 + 1 = 3 четверти.</p>${acc}</section>
+  <section><h3>Длительности</h3><p>Целая = 2 половинные = 4 четвертные = 8 восьмых = 16 шестнадцатых.</p>${durs}</section>
+  <section><h3>Паузы</h3><p>Пауза длится столько же, сколько нота того же названия. Целая висит под 4-й линейкой, половинная лежит на 3-й.</p>${rests}</section>
+  <section><h3>Штили</h3><p>Ниже 3-й линейки штиль вверх справа. На 3-й линейке и выше — вниз слева.</p>${stems}</section>`;
+})();
+
+renderModes();next();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
